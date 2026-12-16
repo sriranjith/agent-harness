@@ -4,7 +4,7 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
-from agent_harness.gateway import GatewayModel, ModelStreamInterrupted
+from agent_harness.adapters.gateway import GatewayModel, ModelStreamInterrupted
 
 
 def frame(delta, finish=None):

@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-from agent_harness.runtime import ToolInputError
+from agent_harness.core.runtime import ToolInputError
 
 
 class SlowInput(BaseModel):

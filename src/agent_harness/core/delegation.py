@@ -5,7 +5,7 @@ from typing import Awaitable, Callable
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from agent_harness.runtime import ToolInputError
+from agent_harness.core.runtime import ToolInputError
 
 
 class DelegationInput(BaseModel):

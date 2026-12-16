@@ -4,7 +4,7 @@
 
 The harness is an inspectable runtime for learning how agents execute. An agent is a reusable configuration; a run executes one task using that configuration, a model, and permitted tools. The harness records the decisions and outcomes so they can be examined and evaluated.
 
-The current implementation is a single-process Python application for local use. It integrates with the Inference Lab gateway through an OpenAI-compatible API and uses SQLite for persistence. It is not a hosted multi-tenant agent platform.
+The current implementation is a single-process Python application being hardened for an internal single-instance deployment. It integrates with the Inference Lab gateway through an OpenAI-compatible API and uses SQLite for persistence. It is not a hosted multi-tenant agent platform.
 
 ## Architecture
 
@@ -32,7 +32,9 @@ flowchart TB
 | Tool adapters | Validate and invoke native tools, the fixed local MCP server, isolated workers, and delegation tools. |
 | SQLite | Store agent resources, runs, messages, checkpoints, events, approvals, and evaluation results. |
 
-The server uses SQLAlchemy's async SQLite driver. The default database is `harness.db`; the demo ticket tools use a separate SQLite file. A file lock limits ownership of the harness database to one server process.
+The server uses SQLAlchemy's async SQLite driver, WAL mode, full synchronous writes, and a five-second busy timeout. The demo ticket tools use a separate SQLite file. A file lock limits ownership of the harness database to one server process. A new database is initialized with a schema version; unversioned existing databases and unsupported versions are rejected without modification. An online SQLite backup command creates a separate integrity-checked file without overwriting an existing destination.
+
+The Python package is divided into `api` (HTTP and lifecycle), `core` (execution and evaluation), `storage` (database and recovery primitives), `adapters` (model gateway), and `tools` (native and MCP integrations). The API module still coordinates several application workflows; package boundaries alone do not provide isolation or durable execution.
 
 ## Main entities
 
@@ -122,7 +124,7 @@ The harness links parent and child runs and exposes their traces and child appro
 
 Events and checkpoints are committed during execution. The UI retrieves a run snapshot and follows committed events through server-sent events; the stream supports a cursor and reconnects. SQLite remains the source of truth. A conversation permits one active run at a time; only completed turns are included in subsequent conversation context.
 
-On startup, the server marks running or approval-waiting runs as interrupted, releases conversation claims, expires pending approvals, and marks running evaluations as interrupted. Checkpoints help identify tool outcomes that may be unknown. No model or tool call is replayed, and execution is not automatically resumed. Recovery assumes a single process owning the database; the file lock is not a distributed lease.
+Background runs are persisted in `queued` state before execution. The single server limits concurrent execution and starts queued runs again after restart. On startup, the server marks already running or approval-waiting runs as interrupted, releases their conversation claims, expires pending approvals, and marks running evaluations as interrupted. Checkpoints help identify tool outcomes that may be unknown. No model or tool call from an interrupted run is replayed, and execution is not automatically resumed. Recovery assumes a single process owning the database; the file lock is not a distributed lease.
 
 ## Evaluations
 
@@ -143,10 +145,11 @@ Reports contain per-scenario checks, run IDs, elapsed time, parent/child model-c
 
 Run-creation endpoints support `?background=true` where applicable. The UI uses background runs for interactive approvals and live updates.
 
-## Operational boundaries
+## Access and operational boundaries
 
-- No API authentication or authorization; run only where clients are trusted.
+- The UI, API, and event stream are open without authentication or authorization. Anyone who can reach the service can access run data and approve tool actions. Deploy only on a trusted interface or network.
 - Tool output, prompts, messages, and summaries are stored without redaction.
-- No schema migration system, automatic replay, automatic run resumption, or durable cancellation.
+- Schema version 1 initializes a new database; no migration from the previous unversioned schema is provided. There is no automatic replay, automatic run resumption, or durable cancellation.
 - Local file locking and SQLite are intended for a single server process, not distributed coordination.
 - Context and tool support settings are manually configured and are not guarantees of model behavior.
+- Shutdown waits a bounded grace period for background tasks, then cancels remaining tasks. Interrupted work is not resumed automatically.

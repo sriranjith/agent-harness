@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import BaseModel
 
-from agent_harness.runtime import AgentDefinition, Harness, RunError, Tool
+from agent_harness.core.runtime import AgentDefinition, Harness, RunError, Tool
 
 
 class Input(BaseModel):

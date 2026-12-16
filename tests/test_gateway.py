@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from agent_harness.gateway import GatewayModel, ModelOutputTruncated
-from agent_harness.runtime import AgentDefinition, Harness, RunError
+from agent_harness.adapters.gateway import GatewayModel, ModelOutputTruncated
+from agent_harness.core.runtime import AgentDefinition, Harness, RunError
 
 
 class Message:

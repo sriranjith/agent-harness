@@ -12,7 +12,7 @@ from jsonschema import ValidationError as SchemaValidationError, validate
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from agent_harness.runtime import ToolInputError
+from agent_harness.core.runtime import ToolInputError
 
 
 @dataclass(frozen=True)

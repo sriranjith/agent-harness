@@ -3,8 +3,8 @@ import json
 import pytest
 from pydantic import BaseModel
 
-from agent_harness.context import OUTPUT_RESERVE_TOKENS, ContextTooLarge, build_context, estimate_input, compact_tool_results
-from agent_harness.runtime import AgentDefinition, Harness, RunError, Tool
+from agent_harness.core.context import OUTPUT_RESERVE_TOKENS, ContextTooLarge, build_context, estimate_input, compact_tool_results
+from agent_harness.core.runtime import AgentDefinition, Harness, RunError, Tool
 
 
 def test_retains_newest_complete_turn_with_tool_call_pair():

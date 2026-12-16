@@ -4,8 +4,8 @@ import time
 
 from fastapi.testclient import TestClient
 
-from agent_harness.app import app
-from agent_harness.delegation import delegation_name
+from agent_harness.api.app import app
+from agent_harness.core.delegation import delegation_name
 
 
 def request_tool(name, args, call_id='call-1'):
@@ -176,7 +176,7 @@ def test_evaluation_rejects_child_side_effects(tmp_path, monkeypatch):
 
 def test_child_with_unknown_tool_outcome_stops_parent(tmp_path, monkeypatch):
     from pydantic import BaseModel
-    from agent_harness.runtime import Tool
+    from agent_harness.core.runtime import Tool
     monkeypatch.setenv('HARNESS_DATABASE_URL',f'sqlite+aiosqlite:///{tmp_path}/test.db')
     monkeypatch.setenv('INFERENCE_API_KEY','test');monkeypatch.setenv('HARNESS_MCP_DEMO_ENABLED','0')
     class Input(BaseModel): text: str

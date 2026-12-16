@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from agent_harness.app import Base, Run, RunEvent, stream_run_events
+from agent_harness.api.app import Base, Run, RunEvent, stream_run_events
 
 
 class Request:
@@ -76,7 +76,7 @@ async def test_reconnect_resumes_after_last_id_and_rejects_invalid_cursor(tmp_pa
 
 def test_http_stream_returns_sse_and_honors_resume_header(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
-    from agent_harness.app import app
+    from agent_harness.api.app import app
     monkeypatch.setenv('HARNESS_DATABASE_URL', f'sqlite+aiosqlite:///{tmp_path}/http.db')
     monkeypatch.setenv('INFERENCE_API_KEY', 'test')
     monkeypatch.setenv('HARNESS_MCP_DEMO_ENABLED', '0')

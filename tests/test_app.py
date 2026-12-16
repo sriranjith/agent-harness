@@ -1,6 +1,6 @@
 import json
 from fastapi.testclient import TestClient
-from agent_harness.app import app
+from agent_harness.api.app import app
 
 class Fake:
     def __init__(self): self.count = 0
@@ -158,7 +158,7 @@ def test_unparsed_tool_call_is_a_failed_turn_excluded_from_followup(tmp_path, mo
 
 
 def test_streamed_partial_text_is_persisted_for_failed_runs(tmp_path, monkeypatch):
-    from agent_harness.gateway import ModelStreamInterrupted
+    from agent_harness.adapters.gateway import ModelStreamInterrupted
     monkeypatch.setenv('HARNESS_DATABASE_URL', f'sqlite+aiosqlite:///{tmp_path}/test.db')
     monkeypatch.setenv('INFERENCE_API_KEY', 'test')
     monkeypatch.setenv('HARNESS_MCP_DEMO_ENABLED', '0')

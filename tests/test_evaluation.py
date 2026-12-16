@@ -3,8 +3,8 @@ import time
 
 from fastapi.testclient import TestClient
 
-from agent_harness.app import app
-from agent_harness.evaluation import Scenario, evaluate
+from agent_harness.api.app import app
+from agent_harness.core.evaluation import Scenario, evaluate
 
 
 class FakeModel:
@@ -107,7 +107,7 @@ def test_tree_assertions_distinguish_parent_and_child():
 
 
 def test_direct_and_delegated_reports_count_tree_calls(tmp_path, monkeypatch):
-    from agent_harness.delegation import delegation_name
+    from agent_harness.core.delegation import delegation_name
     monkeypatch.setenv('HARNESS_DATABASE_URL', f'sqlite+aiosqlite:///{tmp_path}/harness.db')
     monkeypatch.setenv('INFERENCE_API_KEY', 'test')
     monkeypatch.setenv('HARNESS_MCP_DEMO_ENABLED', '0')

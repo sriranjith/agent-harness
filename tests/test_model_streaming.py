@@ -5,8 +5,8 @@ from types import SimpleNamespace as NS
 import pytest
 from pydantic import BaseModel
 
-from agent_harness.gateway import GatewayModel, ModelStreamInterrupted
-from agent_harness.runtime import AgentDefinition, Harness, RunError, Tool
+from agent_harness.adapters.gateway import GatewayModel, ModelStreamInterrupted
+from agent_harness.core.runtime import AgentDefinition, Harness, RunError, Tool
 
 
 def fragment(index=0, *, call_id=None, name=None, arguments=None):
@@ -44,7 +44,7 @@ def fake_sse(monkeypatch):
                 yield NS(data=json.dumps(payload, default=lambda obj: vars(obj)), event='message')
             if self.response.done:
                 yield NS(data='[DONE]', event='message')
-    monkeypatch.setattr('agent_harness.gateway.EventSource', FakeEventSource)
+    monkeypatch.setattr('agent_harness.adapters.gateway.EventSource', FakeEventSource)
 
 
 class Completions:

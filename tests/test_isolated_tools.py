@@ -6,9 +6,9 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_harness.app import app
-from agent_harness.isolated_tools import IsolatedTool, SlowInput, TicketInput
-from agent_harness.runtime import AgentDefinition, Harness, RunError
+from agent_harness.api.app import app
+from agent_harness.tools.isolated_tools import IsolatedTool, SlowInput, TicketInput
+from agent_harness.core.runtime import AgentDefinition, Harness, RunError
 
 
 def call(name, args):

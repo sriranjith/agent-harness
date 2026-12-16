@@ -6,14 +6,14 @@ import textwrap
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_harness.app import app
+from agent_harness.api.app import app
 
 
 CHILD = textwrap.dedent('''
 import os
 from fastapi.testclient import TestClient
-from agent_harness.app import app
-from agent_harness.runtime import Tool
+from agent_harness.api.app import app
+from agent_harness.core.runtime import Tool
 from pydantic import BaseModel
 
 mode = os.environ['CRASH_MODE']

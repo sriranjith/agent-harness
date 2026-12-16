@@ -1,0 +1,21 @@
+- Define the harness's users, supported workloads, deployment boundary, and reliability goals.
+- Separate reusable agent definitions from individual runs and conversations.
+- Define clear interfaces for models, tools, storage, execution, and user interaction.
+- Implement the model–tool loop with structured responses and strict validation.
+- Enforce tool permissions, argument validation, and explicit approval for side effects.
+- Treat model output, tool results, and retrieved content as untrusted data.
+- Bound each run by deadlines, model calls, tool calls, concurrency, tokens, and cost.
+- Manage context with model-aware budgets, safe compaction, and preserved tool-call sequences.
+- Persist run state, events, checkpoints, and configuration snapshots.
+- Make queued work durable; resume only from safe checkpoints and never blindly repeat uncertain side effects.
+- Support cancellation, timeouts, idempotency, and reconciliation for tool execution.
+- Isolate tool execution according to its risk and resource requirements.
+- Support human input and approvals without requiring a continuously running request.
+- Define delegation boundaries, child-run budgets, cancellation, and failure propagation.
+- Stream progress and expose structured traces across model calls, tools, and child runs.
+- Protect credentials and sensitive data; define access controls, retention, and audit requirements.
+- Provide health checks, metrics, structured logs, alerts, and operational runbooks.
+- Test failures, concurrency, recovery, security boundaries, and realistic end-to-end workflows.
+- Evaluate correctness, reliability, latency, token usage, and cost against representative datasets.
+- Automate builds, dependency updates, migrations, backups, deployment, and rollback.
+- Improve the harness using production traces and evaluations while preserving clear execution guarantees.

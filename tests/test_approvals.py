@@ -5,8 +5,8 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from agent_harness.app import app
-from agent_harness.mcp_demo import create_ticket
+from agent_harness.api.app import app
+from agent_harness.tools.mcp_demo import create_ticket
 
 
 class TicketModel:
@@ -97,7 +97,7 @@ def test_idempotency_key_rejects_different_payload(tmp_path, monkeypatch):
 @pytest.mark.asyncio
 async def test_lost_response_then_replay_with_same_key_creates_one_ticket(tmp_path, monkeypatch):
     import pytest
-    from agent_harness.mcp_tools import MCPTool
+    from agent_harness.tools.mcp_tools import MCPTool
     monkeypatch.setenv('HARNESS_DEMO_TICKET_DB', str(tmp_path / 'tickets.db'))
     class Session:
         def __init__(self): self.attempt = 0
@@ -130,7 +130,7 @@ def test_restart_expires_pending_approval_without_running_tool(tmp_path, monkeyp
     code = textwrap.dedent('''
         import os, time
         from fastapi.testclient import TestClient
-        from agent_harness.app import app
+        from agent_harness.api.app import app
         class Model:
             async def complete(self, *args):
                 return {"role":"assistant", "tool_calls":[{"id":"1", "type":"function", "function":{"name":"demo__create_ticket", "arguments":'{"title":"t","description":"d"}'}}]}
@@ -163,7 +163,7 @@ def test_restart_expires_pending_approval_without_running_tool(tmp_path, monkeyp
 
 def test_side_effecting_tool_cannot_be_registered_without_approval():
     from pydantic import BaseModel
-    from agent_harness.runtime import Harness, Tool
+    from agent_harness.core.runtime import Harness, Tool
     class Args(BaseModel):
         text: str
     with pytest.raises(ValueError, match='must require approval'):

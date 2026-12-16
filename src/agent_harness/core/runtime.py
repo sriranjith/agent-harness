@@ -8,8 +8,8 @@ from typing import Any, Awaitable, Callable, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from agent_harness.context import ContextTooLarge, build_context, compact_tool_results, eligible_tool_results, estimate_input
-from agent_harness.gateway import ModelOutputTruncated, ModelStreamInterrupted
+from agent_harness.core.context import ContextTooLarge, build_context, compact_tool_results, eligible_tool_results, estimate_input
+from agent_harness.adapters.gateway import ModelOutputTruncated, ModelStreamInterrupted
 
 
 class AgentDefinition(BaseModel):

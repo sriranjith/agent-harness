@@ -10,139 +10,26 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, literal_column, select, update
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import literal_column, select, text, update
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from agent_harness.gateway import GatewayModel
-from agent_harness.runtime import AgentDefinition, Harness, RunError, Tool
-from agent_harness.mcp_tools import open_demo_tools
-from agent_harness.ownership import database_owner
-from agent_harness.evaluation import DatasetDefinition, Scenario, evaluate
-from agent_harness.delegation import DelegateTool, delegation_name
-from agent_harness.isolated_tools import IsolatedTool, SlowInput, TicketInput
-
-
-class Base(DeclarativeBase):
-    pass
-
-
-class Run(Base):
-    __tablename__ = "runs"
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    status: Mapped[str] = mapped_column(String)
-    agent: Mapped[str] = mapped_column(Text)
-    prompt: Mapped[str] = mapped_column(Text)
-    answer: Mapped[str | None] = mapped_column(Text, nullable=True)
-    error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    messages: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-
-class RunEvent(Base):
-    __tablename__ = "run_events"
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    run_id: Mapped[str] = mapped_column(String, index=True)
-    kind: Mapped[str] = mapped_column(String)
-    created_at: Mapped[str] = mapped_column(String)
-    detail: Mapped[str] = mapped_column(Text)
-
-
-class RunCheckpoint(Base):
-    __tablename__ = "run_checkpoints"
-    run_id: Mapped[str] = mapped_column(String, primary_key=True)
-    phase: Mapped[str] = mapped_column(String)
-    step: Mapped[int] = mapped_column()
-    data: Mapped[str] = mapped_column(Text)
-    updated_at: Mapped[str] = mapped_column(String)
-
-
-class Approval(Base):
-    __tablename__ = "run_approvals"
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    run_id: Mapped[str] = mapped_column(String, index=True)
-    step: Mapped[int] = mapped_column()
-    tool: Mapped[str] = mapped_column(String)
-    call_id: Mapped[str] = mapped_column(String)
-    arguments: Mapped[str] = mapped_column(Text)
-    idempotency_key: Mapped[str] = mapped_column(String)
-    status: Mapped[str] = mapped_column(String)
-    created_at: Mapped[str] = mapped_column(String)
-    decided_at: Mapped[str | None] = mapped_column(String, nullable=True)
-
-
-class EvaluationDataset(Base):
-    __tablename__ = "evaluation_datasets"
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    definition: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[str] = mapped_column(String)
-    updated_at: Mapped[str] = mapped_column(String)
-
-
-class EvaluationReport(Base):
-    __tablename__ = "evaluation_reports"
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    dataset_id: Mapped[str] = mapped_column(String)
-    agent_id: Mapped[str] = mapped_column(String)
-    dataset_snapshot: Mapped[str] = mapped_column(Text)
-    agent_snapshot: Mapped[str] = mapped_column(Text)
-    results: Mapped[str] = mapped_column(Text, default="[]")
-    status: Mapped[str] = mapped_column(String)
-    created_at: Mapped[str] = mapped_column(String)
-    error: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-
-class EvaluationDelegateSnapshot(Base):
-    __tablename__ = "evaluation_delegate_snapshots"
-    report_id: Mapped[str] = mapped_column(String, primary_key=True)
-    agent_id: Mapped[str] = mapped_column(String, primary_key=True)
-    definition: Mapped[str] = mapped_column(Text)
-
-
-class AgentResource(Base):
-    __tablename__ = "agents"
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    definition: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[str] = mapped_column(String)
-    updated_at: Mapped[str] = mapped_column(String)
-
-
-class AgentRun(Base):
-    __tablename__ = "agent_runs"
-    run_id: Mapped[str] = mapped_column(String, primary_key=True)
-    agent_id: Mapped[str] = mapped_column(String, index=True)
-
-
-class RunDelegation(Base):
-    __tablename__ = "run_delegations"
-    child_run_id: Mapped[str] = mapped_column(String, primary_key=True)
-    parent_run_id: Mapped[str] = mapped_column(String, index=True)
-    agent_id: Mapped[str] = mapped_column(String)
-    call_id: Mapped[str] = mapped_column(String)
-    created_at: Mapped[str] = mapped_column(String)
-
-
-class Conversation(Base):
-    __tablename__ = "conversations"
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    agent: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[str] = mapped_column(String)
-    active_run_id: Mapped[str | None] = mapped_column(String, nullable=True)
-
-
-class AgentConversation(Base):
-    __tablename__ = "agent_conversations"
-    conversation_id: Mapped[str] = mapped_column(String, primary_key=True)
-    agent_id: Mapped[str] = mapped_column(String, index=True)
-
-
-class ConversationTurn(Base):
-    __tablename__ = "conversation_turns"
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    conversation_id: Mapped[str] = mapped_column(String, index=True)
-    run_id: Mapped[str] = mapped_column(String, unique=True)
+from agent_harness.storage.persistence import (Base, Run, RunEvent, RunCheckpoint, Approval, EvaluationDataset,
+    EvaluationReport, EvaluationDelegateSnapshot, AgentResource, AgentRun, RunDelegation,
+    Conversation, AgentConversation, ConversationTurn)
+from agent_harness.adapters.gateway import GatewayModel
+from agent_harness.core.runtime import AgentDefinition, Harness, RunError, Tool
+from agent_harness.tools.mcp_tools import open_demo_tools
+from agent_harness.storage.ownership import database_owner
+from agent_harness.core.evaluation import DatasetDefinition, Scenario, evaluate
+from agent_harness.core.delegation import DelegateTool, delegation_name
+from agent_harness.tools.isolated_tools import IsolatedTool, SlowInput, TicketInput
+from agent_harness.storage.schema import initialize_schema
+from agent_harness.storage.database import create_database_engine, configure_database
+from agent_harness.api.lifecycle import drain_tasks, max_concurrent_runs, shutdown_grace_seconds
+from types import SimpleNamespace
 
 
 class EvaluationRequest(BaseModel):
@@ -230,26 +117,34 @@ async def ensure_sample_dataset(sessions):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.ready = False
+    shutdown_grace = shutdown_grace_seconds()
+    concurrency = max_concurrent_runs()
+    gateway_key = os.getenv('INFERENCE_API_KEY', '')
+    if not gateway_key.strip():
+        raise RuntimeError('INFERENCE_API_KEY must be configured')
     database_url = os.getenv("HARNESS_DATABASE_URL", "sqlite+aiosqlite:///./harness.db")
     # Hold the lock for the whole process lifetime; recovery must not race a live worker.
     with database_owner(database_url):
-        engine = create_async_engine(database_url)
+        engine = create_database_engine(database_url)
         model = None
         try:
-            async with engine.begin() as connection:
-                await connection.run_sync(Base.metadata.create_all)
+            await initialize_schema(engine)
+            await configure_database(engine)
             app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
             await recover_interrupted_runs(app.state.sessions)
             await ensure_sample_dataset(app.state.sessions)
             model = GatewayModel(os.getenv("INFERENCE_BASE_URL", "http://127.0.0.1:8081/v1"),
-                                 os.getenv("INFERENCE_API_KEY", ""))
+                                 gateway_key)
             app.state.model = model
-            tools = [Tool("echo", "Return the provided text", EchoInput, lambda text: text),
-                     IsolatedTool('isolated_slow', 'Wait for the requested number of seconds, then return a message.', SlowInput, 'slow'),
-                     IsolatedTool('isolated_ticket', 'Create a simulated ticket before or after waiting; requires approval.', TicketInput, 'ticket', side_effecting=True)]
+            tools = []
+            if os.getenv('HARNESS_ENABLE_DEMO_TOOLS', '0') == '1':
+                tools = [Tool("echo", "Return the provided text", EchoInput, lambda text: text),
+                         IsolatedTool('isolated_slow', 'Wait for the requested number of seconds, then return a message.', SlowInput, 'slow'),
+                         IsolatedTool('isolated_ticket', 'Create a simulated ticket before or after waiting; requires approval.', TicketInput, 'ticket', side_effecting=True)]
             app.state.tool_warnings = []
             async with AsyncExitStack() as stack:
-                if os.getenv("HARNESS_MCP_DEMO_ENABLED", "1") == "1":
+                if os.getenv("HARNESS_MCP_DEMO_ENABLED", "0") == "1":
                     try:
                         tools.extend(await stack.enter_async_context(open_demo_tools()))
                     except Exception as exc:
@@ -257,13 +152,14 @@ async def lifespan(app: FastAPI):
                 app.state.harness = Harness(model, tools)
                 app.state.background_tasks = set()
                 app.state.run_tasks = {}
+                app.state.run_slots = asyncio.Semaphore(concurrency)
+                await restore_queued_runs(app)
+                app.state.ready = True
                 try:
                     yield
                 finally:
-                    for task in list(app.state.background_tasks):
-                        task.cancel()
-                    if app.state.background_tasks:
-                        await asyncio.gather(*list(app.state.background_tasks), return_exceptions=True)
+                    app.state.ready = False
+                    await drain_tasks(app.state.background_tasks, shutdown_grace)
         finally:
             if model is not None:
                 await model.close()
@@ -272,6 +168,24 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Inference Agent Harness", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+
+
+@app.get('/health/live', include_in_schema=False)
+async def liveness():
+    return {'status': 'ok'}
+
+
+@app.get('/health/ready', include_in_schema=False)
+async def readiness(request: Request):
+    if not getattr(request.app.state, 'ready', False):
+        return JSONResponse(status_code=503, content={'status': 'not_ready'})
+    try:
+        async with asyncio.timeout(1):
+            async with request.app.state.sessions() as session:
+                await session.execute(text('SELECT 1'))
+    except Exception:
+        return JSONResponse(status_code=503, content={'status': 'not_ready'})
+    return {'status': 'ready'}
 
 
 @app.get("/", include_in_schema=False)
@@ -367,13 +281,14 @@ async def run_agent(agent_id: str, body: CreateTurn, request: Request, backgroun
         if row is None:
             raise HTTPException(status_code=404, detail="agent not found")
         agent = AgentDefinition.model_validate_json(row.definition)
-        run = Run(id=str(uuid.uuid4()), status="running", agent=row.definition, prompt=body.prompt)
+        run = Run(id=str(uuid.uuid4()), status="queued" if background else "running", agent=row.definition, prompt=body.prompt)
         session.add_all([run, AgentRun(run_id=run.id, agent_id=agent_id)])
         await session.commit()
         if background:
             launch_background(request, run.id, agent, [], None)
-            return {"id": run.id, "agent_id": agent_id, "status": "running"}
-        result = await execute_run(request, session, run, agent, [], None)
+            return {"id": run.id, "agent_id": agent_id, "status": "queued"}
+        async with request.app.state.run_slots:
+            result = await execute_run(request, session, run, agent, [], None)
         return {**result, "agent_id": agent_id}
 
 
@@ -440,7 +355,7 @@ async def create_turn(conversation_id: str, body: CreateTurn, request: Request, 
                     .where(ConversationTurn.conversation_id == conversation_id, Run.status == "completed")
                     .order_by(ConversationTurn.id))).all()
         history = [message for run in previous for message in json.loads(run.messages or "[]")]
-        run = Run(id=run_id, status="running", agent=conversation.agent, prompt=body.prompt)
+        run = Run(id=run_id, status="queued" if background else "running", agent=conversation.agent, prompt=body.prompt)
         session.add_all([run, ConversationTurn(conversation_id=conversation_id, run_id=run_id)])
         agent_link = await session.get(AgentConversation, conversation_id)
         if agent_link:
@@ -448,33 +363,57 @@ async def create_turn(conversation_id: str, body: CreateTurn, request: Request, 
         await session.commit()
         if background:
             launch_background(request, run_id, agent, history, conversation_id)
-            return {"id": run_id, "conversation_id": conversation_id, "status": "running"}
-        return await execute_run(request, session, run, agent, history, conversation_id)
+            return {"id": run_id, "conversation_id": conversation_id, "status": "queued"}
+        async with request.app.state.run_slots:
+            return await execute_run(request, session, run, agent, history, conversation_id)
 
 
 @app.post("/runs", status_code=201)
 async def create_run(body: RunRequest, request: Request, background: bool = False):
-    run = Run(id=str(uuid.uuid4()), status="running", agent=body.agent.model_dump_json(), prompt=body.prompt)
+    run = Run(id=str(uuid.uuid4()), status="queued" if background else "running", agent=body.agent.model_dump_json(), prompt=body.prompt)
     async with request.app.state.sessions() as session:
         session.add(run)
         await session.commit()
         if background:
             launch_background(request, run.id, body.agent, [], None)
-            return {"id": run.id, "status": "running"}
-        return await execute_run(request, session, run, body.agent, [], None)
+            return {"id": run.id, "status": "queued"}
+        async with request.app.state.run_slots:
+            return await execute_run(request, session, run, body.agent, [], None)
 
 
 def launch_background(request, run_id, agent, history, conversation_id):
     ready = asyncio.Event()
     async def work():
-        async with request.app.state.sessions() as session:
-            run = await session.get(Run, run_id)
-            await execute_run(request, session, run, agent, history, conversation_id, execution_ready=ready)
+        async with request.app.state.run_slots:
+            async with request.app.state.sessions() as session:
+                claim = await session.execute(update(Run).where(Run.id == run_id, Run.status == 'queued').values(status='running'))
+                await session.commit()
+                if claim.rowcount != 1:
+                    return
+                run = await session.get(Run, run_id)
+                await execute_run(request, session, run, agent, history, conversation_id, execution_ready=ready)
     task = asyncio.create_task(work())
     request.app.state.run_tasks[run_id] = (task, ready)
     request.app.state.background_tasks.add(task)
     task.add_done_callback(request.app.state.background_tasks.discard)
     task.add_done_callback(lambda _: request.app.state.run_tasks.pop(run_id, None))
+
+
+async def restore_queued_runs(app):
+    """Restart only runs that never acquired an execution slot."""
+    async with app.state.sessions() as session:
+        runs = (await session.scalars(select(Run).where(Run.status == 'queued').order_by(literal_column('rowid')))).all()
+        for run in runs:
+            turn = await session.scalar(select(ConversationTurn).where(ConversationTurn.run_id == run.id))
+            history = []
+            conversation_id = turn.conversation_id if turn else None
+            if turn:
+                earlier = (await session.scalars(select(Run).join(ConversationTurn, Run.id == ConversationTurn.run_id)
+                           .where(ConversationTurn.conversation_id == turn.conversation_id,
+                                  ConversationTurn.id < turn.id, Run.status == 'completed')
+                           .order_by(ConversationTurn.id))).all()
+                history = [message for old in earlier for message in json.loads(old.messages or '[]')]
+            launch_background(SimpleNamespace(app=app), run.id, AgentDefinition.model_validate_json(run.agent), history, conversation_id)
 
 
 @app.post('/runs/{run_id}/cancel', status_code=202)
@@ -488,6 +427,15 @@ async def cancel_run(run_id: str, request: Request):
     task, ready = entry
     if task.cancelling() or task.done():
         raise HTTPException(status_code=409, detail='cancellation already requested or run finished')
+    async with request.app.state.sessions() as session:
+        cancelled = await session.execute(update(Run).where(Run.id == run_id, Run.status == 'queued').values(status='cancelled', error='cancelled before execution'))
+        if cancelled.rowcount:
+            await session.execute(update(Conversation).where(Conversation.active_run_id == run_id).values(active_run_id=None))
+            session.add(RunEvent(run_id=run_id, kind='run.cancelled', created_at=datetime.now(timezone.utc).isoformat(), detail=json.dumps({'code': 'CANCELLED', 'message': 'cancelled before execution', 'outcome_unknown': False})))
+            await session.commit()
+            task.cancel()
+            return {'id': run_id, 'status': 'cancelled'}
+        await session.rollback()
     try:
         await asyncio.wait_for(ready.wait(), 2)
     except TimeoutError:
@@ -754,7 +702,8 @@ async def run_evaluation(request, report_id):
                 run = Run(id=str(uuid.uuid4()), status="running", agent=report.agent_snapshot, prompt=scenario.prompt)
                 session.add_all([run, AgentRun(run_id=run.id, agent_id=report.agent_id)])
                 await session.commit()
-                await execute_run(request, session, run, agent, [], None, evaluation_mode=True, delegate_snapshots=delegate_snapshots)
+                async with request.app.state.run_slots:
+                    await execute_run(request, session, run, agent, [], None, evaluation_mode=True, delegate_snapshots=delegate_snapshots)
                 events, children, metrics = await evaluation_tree(session, run.id)
                 checks = evaluate(scenario, run.status, run.answer, events, children)
                 results = json.loads(report.results)

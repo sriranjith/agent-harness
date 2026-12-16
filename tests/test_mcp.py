@@ -2,7 +2,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from agent_harness.app import app
+from agent_harness.api.app import app
 
 
 class FakeModel:
@@ -59,8 +59,8 @@ def test_mcp_schema_validation_and_permission(tmp_path, monkeypatch):
 
 
 async def run_remote_failure(session, timeout=1):
-    from agent_harness.mcp_tools import MCPTool
-    from agent_harness.runtime import AgentDefinition, Harness
+    from agent_harness.tools.mcp_tools import MCPTool
+    from agent_harness.core.runtime import AgentDefinition, Harness
     tool = MCPTool('demo__uppercase', 'uppercase', 'Uppercase', {"type":"object", "properties":{"text":{"type":"string"}}, "required":["text"]}, session)
     model = FakeModel('demo__uppercase', '{"text":"hello"}')
     events = []
@@ -87,7 +87,7 @@ async def test_disconnect_is_reported_as_tool_error():
 @pytest.mark.asyncio
 async def test_mcp_timeout_has_unknown_outcome():
     import asyncio
-    from agent_harness.runtime import RunError
+    from agent_harness.core.runtime import RunError
     class Slow:
         async def call_tool(self, *args, **kwargs): await asyncio.sleep(2)
     with pytest.raises(RunError) as failure:
