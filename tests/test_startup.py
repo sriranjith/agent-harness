@@ -1,5 +1,7 @@
 import sqlite3
 
+from agent_harness.storage.schema import SCHEMA_VERSION
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -46,7 +48,7 @@ def test_schema_version_is_persisted_and_unknown_version_rejected(test_env):
     with TestClient(app):
         pass
     with sqlite3.connect(test_env) as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 1
+        assert db.execute('PRAGMA user_version').fetchone()[0] == SCHEMA_VERSION
         db.execute('PRAGMA user_version = 9')
     with pytest.raises(RuntimeError, match='Unsupported database schema version'):
         with TestClient(app):

@@ -30,6 +30,7 @@ from agent_harness.storage.schema import initialize_schema
 from agent_harness.storage.database import create_database_engine, configure_database
 from agent_harness.api.lifecycle import drain_tasks, max_concurrent_runs, shutdown_grace_seconds
 from types import SimpleNamespace
+from agent_harness.api.companies import router as company_router, schedule_missions
 
 
 class EvaluationRequest(BaseModel):
@@ -154,11 +155,18 @@ async def lifespan(app: FastAPI):
                 app.state.run_tasks = {}
                 app.state.run_slots = asyncio.Semaphore(concurrency)
                 await restore_queued_runs(app)
+                def launch_mission_run(run):
+                    launch_background(SimpleNamespace(app=app), run.id,
+                                      AgentDefinition.model_validate_json(run.agent), [], None)
+
+                scheduler = asyncio.create_task(schedule_missions(app, launch_mission_run))
                 app.state.ready = True
                 try:
                     yield
                 finally:
                     app.state.ready = False
+                    scheduler.cancel()
+                    await asyncio.gather(scheduler, return_exceptions=True)
                     await drain_tasks(app.state.background_tasks, shutdown_grace)
         finally:
             if model is not None:
@@ -167,6 +175,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Inference Agent Harness", lifespan=lifespan)
+app.include_router(company_router)
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 

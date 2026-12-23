@@ -17,3 +17,21 @@ textarea { max-width: 100%; max-height: 280px; overflow-y: auto; }
 .compare-snapshot{white-space:pre-wrap;overflow-wrap:anywhere;max-height:250px;overflow:auto;font:11px/1.5 monospace;background:#f8faf7;padding:12px;border-radius:6px}
 
 .eval-error{color:#9b3f33;background:#fff1ee;border:1px solid #f1d6cf;border-radius:7px;padding:10px 12px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+
+#view-companies fieldset { min-width: 0; border: 0; padding: 0; margin: 0 0 12px; }
+#view-companies .company-task, .company-work-item { border-top: 1px solid #d9dfe5; padding: 12px 0; }
+
+.company-heading { align-items: end; gap: 16px; }
+.company-picker { flex: 0 1 320px; margin: 0; }
+#view-companies summary { cursor: pointer; }
+.company-navigation, .company-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.company-navigation { margin: 12px 0; border-bottom: 1px solid #d9dfe5; }
+.company-navigation button { padding: 10px 12px; background: transparent; border: 0; color: inherit; cursor: pointer; }
+.company-navigation button[aria-current="page"] { border-bottom: 2px solid currentColor; font-weight: 700; }
+.company-actions { margin: 10px 0; }
+.company-work-item summary .status { margin-left: 8px; }
+#company-page-compose form { max-width: 780px; }
+@media (max-width: 680px) {
+  .company-heading { flex-wrap: wrap; }
+  .company-picker { flex-basis: 100%; }
+}

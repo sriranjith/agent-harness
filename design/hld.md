@@ -149,7 +149,7 @@ Run-creation endpoints support `?background=true` where applicable. The UI uses 
 
 - The UI, API, and event stream are open without authentication or authorization. Anyone who can reach the service can access run data and approve tool actions. Deploy only on a trusted interface or network.
 - Tool output, prompts, messages, and summaries are stored without redaction.
-- Schema version 1 initializes a new database; no migration from the previous unversioned schema is provided. There is no automatic replay, automatic run resumption, or durable cancellation.
+- Schema version 2 adds company and mission tables and upgrades version 1 databases in place. Unversioned databases require explicit migration. There is no automatic replay, automatic run resumption, or durable cancellation.
 - Local file locking and SQLite are intended for a single server process, not distributed coordination.
 - Context and tool support settings are manually configured and are not guarantees of model behavior.
 - Shutdown waits a bounded grace period for background tasks, then cancels remaining tasks. Interrupted work is not resumed automatically.

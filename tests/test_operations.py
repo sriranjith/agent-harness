@@ -6,7 +6,7 @@ import pytest
 from agent_harness.api.lifecycle import drain_tasks, shutdown_grace_seconds
 from agent_harness.storage.backup import backup_database
 from agent_harness.storage.database import configure_database, create_database_engine
-from agent_harness.storage.schema import initialize_schema
+from agent_harness.storage.schema import SCHEMA_VERSION, initialize_schema
 
 
 @pytest.mark.asyncio
@@ -26,7 +26,7 @@ async def test_sqlite_configuration_and_online_backup(tmp_path):
         destination = tmp_path / 'backup.db'
         await asyncio.to_thread(backup_database, url, destination)
         with sqlite3.connect(destination) as db:
-            assert db.execute('PRAGMA user_version').fetchone()[0] == 1
+            assert db.execute('PRAGMA user_version').fetchone()[0] == SCHEMA_VERSION
             assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
             assert db.execute('SELECT id FROM agents').fetchone()[0] == 'a'
         with pytest.raises(FileExistsError):

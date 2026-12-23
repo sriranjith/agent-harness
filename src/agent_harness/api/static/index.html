@@ -1,9 +1,221 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Harness</title><link rel="stylesheet" href="/static/style.css"></head><body>
-<div class="shell"><aside><div class="brand"><span class="logo">✳</span><div><b>agent harness</b><small>INFERENCE LAB</small></div></div><div class="side-label">WORKSPACE</div><nav><button class="nav active" data-view="playground"><span>◈</span> Playground</button><button class="nav" data-view="agents"><span>⬡</span> Agents</button><button class="nav" data-view="runs"><span>≡</span> Run history</button><button class="nav" data-view="evaluations"><span>◇</span> Evaluations</button></nav><div class="sidebar-bottom"><span class="pulse"></span><div><b>Local environment</b><small>Connected to your workspace</small></div></div></aside>
-<main><header><div class="breadcrumb">WORKSPACE <span>/</span> <strong id="breadcrumb">PLAYGROUND</strong></div><div class="top-right"><span class="env">● &nbsp; LOCAL</span><span class="avatar">IL</span></div></header>
-<div class="content"><section id="view-playground" class="view"><div class="page-heading"><div><div class="eyebrow">YOUR AGENT WORKSPACE</div><h1>Run something great<span>.</span></h1><p>Choose an agent, give it a task, and follow its work step by step.</p></div><button class="outline" id="go-agents">＋ &nbsp; Create agent</button></div>
-<div class="workspace-grid"><div class="left-column"><div class="panel composer"><div class="panel-heading"><div><div class="eyebrow">GET STARTED</div><h2>New run</h2></div><span class="heading-icon">↗</span></div><form id="run-form"><label for="agent-select">Agent</label><select id="agent-select"><option value="">Select an agent</option></select><div id="agent-summary" class="agent-summary">Create an agent to get started.</div><label for="conversation-select">Conversation <span class="optional">optional</span></label><select id="conversation-select"><option value="">New conversation</option></select><div class="field-help">Continue a conversation or start fresh with this agent.</div><label for="prompt">Task</label><textarea id="prompt" rows="5" placeholder="What would you like your agent to do?" required></textarea><div class="composer-footer"><span>✳ &nbsp; Powered by Inference Lab</span><button type="button" class="text-btn" id="cancel-run" hidden>Cancel run</button><button type="submit" class="primary" id="submit-run">Run agent <span>↗</span></button></div></form></div><div class="panel compact"><div class="panel-heading"><div><div class="eyebrow">YOUR ACTIVITY</div><h2>Recent runs</h2></div><button class="text-btn" id="all-runs">View all →</button></div><div id="recent-runs" class="muted">No runs yet.</div></div></div>
-<div class="right-column"><div class="panel result-panel"><div class="panel-heading"><div><div class="eyebrow">THE RESULT</div><h2>Run output</h2></div><span id="run-status" class="status idle">READY</span></div><div id="empty-output" class="empty"><div class="empty-icon">✳</div><h3>Your next idea starts here.</h3><p>Run an agent and the response will appear here.</p></div><div id="approval-panel" class="approval-panel" hidden><div class="section-label">APPROVAL REQUIRED</div><h3>Review tool action</h3><p>The action will run only if you approve these exact arguments. The run timeout continues while waiting.</p><pre id="approval-detail"></pre><div class="approval-actions"><button type="button" id="reject-approval" class="outline">Reject</button><button type="button" id="approve-approval" class="primary">Approve action</button></div><div id="approval-message" role="status"></div></div><div id="delegation-links" class="agent-summary" hidden></div><div id="budget-summary" class="agent-summary" hidden></div><div id="output" hidden><div class="section-label">TASK</div><div id="run-prompt" class="run-prompt"></div><div class="section-label" id="answer-label">FINAL RESPONSE</div><div id="answer" class="answer"></div><div id="run-id" class="mono muted"></div></div></div><div class="panel trace-panel"><div class="panel-heading"><div><div class="eyebrow">UNDER THE HOOD</div><h2>Execution trace</h2><p>See how your agent reached its response.</p></div><span id="event-count" class="pill">0 EVENTS</span></div><div id="live-step" class="field-help" role="status" hidden></div><div id="stream-state" class="field-help" role="status" hidden></div><div id="events" class="empty-trace"><span>◌</span> Execution steps will appear here.</div></div></div></div></section>
-<section id="view-agents" class="view" hidden><div class="page-heading"><div><div class="eyebrow">YOUR AGENT LIBRARY</div><h1>Agents<span>.</span></h1><p>Define an agent once and reuse it across runs and conversations.</p></div><button class="primary" id="new-agent">＋ &nbsp; New agent</button></div><div class="agent-layout"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">LIBRARY</div><h2>Saved agents</h2></div><span id="agent-count" class="pill">0 AGENTS</span></div><div id="agent-list"></div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow" id="editor-caption">NEW RESOURCE</div><h2 id="editor-title">Create an agent</h2><p>Configure how your agent thinks and works.</p></div><span class="heading-icon">⬡</span></div><form id="agent-form"><div class="fields-two"><div><label>Name</label><input name="name" placeholder="e.g. Support assistant" required></div><div><label>Model <span class="optional">gateway ID</span></label><input name="model" value="qwen-2-5-0-5b-vllm" required></div></div><label>Description <span class="optional">used for delegation</span></label><input name="description" maxlength="500" placeholder="What can this agent help with?"><label>Instructions</label><textarea name="instructions" rows="5" required>Help the user. Use the available tools when appropriate.</textarea><div class="section-label" style="margin-top:22px">AVAILABLE TOOLS</div><div id="tool-list" class="muted">Loading tools…</div><div id="tool-warnings" class="field-help" role="status"></div><div class="section-label" style="margin-top:22px">ALLOWED DELEGATES</div><div id="delegate-list" class="muted"></div><div class="field-help">Child agents use their own tools. Nested delegation is disabled.</div><details><summary>Execution limits</summary><div class="fields-two limits"><div><label>Context window · estimated tokens</label><input name="context_window" type="number" min="128" max="1000000" value="4096" required><small class="field-help">Manually configured; verify against your deployment. The byte estimate is not exact tokenization.</small></div><div><label>Output token limit</label><input name="max_output" type="number" min="1" max="1024" value="256" required><small class="field-help">Reserved from context and sent to the gateway.</small></div><div><label>Context compaction</label><select name="context_compaction"><option value="off">Off</option><option value="tool_results">Shorten tool results</option><option value="task_summary">Task-aware summary</option></select><small class="field-help">Shortens completed tool results in the model context. Original traces remain unchanged.</small></div><div><label>Compaction threshold · fraction of input budget</label><input name="compaction_threshold" type="number" min="0.25" max="1" step="0.05" value="0.8" required></div><div><label>Tool result preview · characters</label><input name="compaction_preview_chars" type="number" min="0" max="10000" value="256" required></div><div><label>Summary model context window</label><input name="summary_context_window_tokens" type="number" min="128" max="1000000" value="8192" required><small class="field-help">Configured limit for the same model; verify against your deployment.</small></div><div><label>Summary output token limit</label><input name="summary_max_output_tokens" type="number" min="1" max="1024" value="256" required></div><div><label>Maximum summary calls per run</label><input name="max_summary_calls" type="number" min="1" max="100" value="8" required></div><div><label>Model tool support</label><select name="tool_support"><option value="unknown">Unknown / unverified</option><option value="supported">Supported (configured)</option><option value="unsupported">Unsupported (configured)</option></select></div><div><label>Maximum delegations</label><input name="max_delegations" type="number" min="1" max="10" value="2" required></div><div><label>Maximum model calls</label><input name="max_calls" type="number" min="1" max="100" value="8" required></div><div><label>Run timeout · seconds</label><input name="run_timeout" type="number" min="0.1" max="3600" step="0.1" value="60" required></div><div><label>Model timeout · seconds</label><input name="model_timeout" type="number" min="0.1" max="3600" step="0.1" value="30" required></div><div><label>Tool timeout · seconds</label><input name="tool_timeout" type="number" min="0.1" max="3600" step="0.1" value="5" required></div></div></details><div class="save-footer"><span id="agent-form-message" class="muted"></span><button type="submit" class="primary" id="save-agent">Save agent ↗</button></div></form></div></div></section>
-<section id="view-evaluations" class="view" hidden><div class="page-heading"><div><div class="eyebrow">MEASURE BEHAVIOR</div><h1>Evaluations<span>.</span></h1><p>Run repeatable scenarios and compare agent behavior. Side-effecting calls are automatically rejected.</p></div><button class="outline" id="eval-refresh">↻ &nbsp; Refresh</button></div><div class="agent-layout"><div class="left-column"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">RUN A DATASET</div><h2>New evaluation</h2></div></div><label for="eval-agent">Agent</label><select id="eval-agent"></select><label for="eval-dataset">Dataset</label><select id="eval-dataset"></select><div class="field-help">Every scenario starts a separate run. Ticket actions are rejected automatically.</div><button class="primary eval-button" id="eval-start">Run evaluation ↗</button><div id="eval-error" class="field-help" role="status"></div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">SCENARIOS</div><h2>Dataset editor</h2></div><button class="text-btn" id="eval-new-dataset">＋ New</button></div><label for="dataset-json">Dataset definition · JSON</label><textarea id="dataset-json" class="dataset-json" rows="14" spellcheck="false"></textarea><div class="save-footer"><span id="dataset-message" class="muted"></span><button class="outline" id="dataset-save">Save dataset</button></div></div></div><div class="right-column"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">RESULTS</div><h2>Evaluation reports</h2><p>Select a report to inspect scenario assertions and runs.</p></div></div><div id="eval-reports" class="muted">No evaluations yet.</div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">COMPARE</div><h2>Compare reports</h2><p>Reports use saved agent and dataset snapshots.</p></div></div><div class="fields-two"><div><label for="compare-a">Baseline</label><select id="compare-a"></select></div><div><label for="compare-b">Candidate</label><select id="compare-b"></select></div></div><div id="comparison" class="muted compare-box">Select two reports to compare.</div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">SCENARIO DETAILS</div><h2 id="eval-detail-title">Select a report</h2></div><span id="eval-detail-status" class="pill">—</span></div><div id="eval-detail" class="muted">Results and assertion failures will appear here.</div></div></div></div></section>
-<section id="view-runs" class="view" hidden><div class="page-heading"><div><div class="eyebrow">EXECUTION HISTORY</div><h1>All runs<span>.</span></h1><p>Review previous executions and inspect their traces.</p></div><button class="outline" id="refresh-runs">↻ &nbsp; Refresh</button></div><div class="panel"><div id="run-list" class="muted">No runs yet.</div></div></section></div><footer><span>AGENT HARNESS</span><span>Built for exploration &nbsp; · &nbsp; Powered by Inference Lab</span></footer></main></div><div id="toast" role="status" hidden></div><script src="/static/app.js"></script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Harness</title><link rel="stylesheet" href="/static/style.css?v=company-pages"><link rel="stylesheet" href="/static/glass.css?v=task-inspector"></head><body>
+<div class="shell">
+<header class="site-header">
+  <div class="brand"><span class="logo" aria-hidden="true">✳</span><b>Agent Harness</b></div>
+  <nav class="primary-nav" aria-label="Main navigation">
+    <a class="nav" data-view="companies" href="#/companies" aria-current="page">Companies</a>
+    <a class="nav" data-view="playground" href="#/workbench">Workbench</a>
+  </nav>
+</header>
+<main>
+<div class="content"><section id="view-playground" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">Workbench</h1><p>Run an agent, inspect its output, and review past executions.</p></div></div>
+<div class="workspace-grid"><div class="left-column"><div class="panel composer"><div class="panel-heading"><div><h2>New run</h2></div><button class="outline" type="button" id="go-agents">Manage agents</button></div><form id="run-form"><label for="agent-select">Agent</label><select id="agent-select"><option value="">Select an agent</option></select><div id="agent-summary" class="agent-summary">Create an agent to get started.</div><label for="conversation-select">Conversation <span class="optional">optional</span></label><select id="conversation-select"><option value="">New conversation</option></select><div class="field-help">Continue a conversation or start fresh with this agent.</div><label for="prompt">Task</label><textarea id="prompt" rows="5" placeholder="What would you like your agent to do?" required></textarea><div class="composer-footer"><span>✳ &nbsp; Powered by Inference Lab</span><button type="button" class="text-btn" id="cancel-run" hidden>Cancel run</button><button type="submit" class="primary" id="submit-run">Run agent <span>↗</span></button></div></form></div></div>
+<div class="right-column"><div class="panel result-panel"><div class="panel-heading"><div><h2>Run output</h2></div><span id="run-status" class="status idle">READY</span></div><div id="empty-output" class="empty"><div class="empty-icon">✳</div><p>Run an agent to see its response here.</p></div><div id="approval-panel" class="approval-panel" hidden><div class="section-label">APPROVAL REQUIRED</div><h3>Review tool action</h3><p>The action will run only if you approve these exact arguments. The run timeout continues while waiting.</p><pre id="approval-detail"></pre><div class="approval-actions"><button type="button" id="reject-approval" class="outline">Reject</button><button type="button" id="approve-approval" class="primary">Approve action</button></div><div id="approval-message" role="status"></div></div><div id="delegation-links" class="agent-summary" hidden></div><div id="budget-summary" class="agent-summary" hidden></div><div id="output" hidden><div class="section-label">TASK</div><div id="run-prompt" class="run-prompt"></div><div class="section-label" id="answer-label">FINAL RESPONSE</div><div id="answer" class="answer"></div><div id="run-id" class="mono muted"></div></div></div><div class="panel trace-panel"><div class="panel-heading"><div><h2>Execution trace</h2></div><span id="event-count" class="pill"></span></div><div id="live-step" class="field-help" role="status" hidden></div><div id="stream-state" class="field-help" role="status" hidden></div><p id="trace-empty" class="empty-trace">Events will appear after you start a run.</p>
+<div id="trace-inspector" hidden>
+  <label for="trace-filter">Show events</label>
+  <select id="trace-filter">
+    <option value="steps">Execution steps</option>
+    <option value="all">All events</option>
+  </select>
+  <div class="trace-layout">
+    <div id="events" class="inspection-list" role="group" aria-label="Execution events"></div>
+    <section id="trace-event-detail" class="inspection-detail" aria-labelledby="trace-event-heading">
+      <h3 id="trace-event-heading"></h3>
+      <p id="trace-event-time" class="muted"></p>
+      <pre id="trace-event-payload" tabindex="0" aria-label="Event payload"></pre>
+    </section>
+  </div>
+</div></div></div></div>
+<section class="panel recent-activity" aria-labelledby="recent-runs-heading">
+  <div class="company-section-header">
+    <h2 id="recent-runs-heading">Recent runs</h2>
+    <div class="section-actions">
+      <button type="button" class="outline" id="open-evaluations">Evaluations</button>
+      <button type="button" class="outline" id="all-runs">Run history</button>
+    </div>
+  </div>
+  <div id="recent-runs" class="muted">No runs yet.</div>
+</section></section>
+<section id="view-agents" class="view" hidden><div class="page-heading"><div><button type="button" class="text-btn section-back" data-back-to="playground">← Workbench</button><h1 tabindex="-1">Agents</h1><p>Define an agent once and reuse it across runs and conversations.</p></div><button class="primary" id="new-agent">＋ &nbsp; New agent</button></div><div class="agent-layout"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">LIBRARY</div><h2>Saved agents</h2></div><span id="agent-count" class="pill">0 AGENTS</span></div><div id="agent-list"></div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow" id="editor-caption">NEW RESOURCE</div><h2 id="editor-title">Create an agent</h2><p>Configure how your agent thinks and works.</p></div><span class="heading-icon">⬡</span></div><form id="agent-form"><div class="fields-two"><div><label>Name</label><input name="name" placeholder="e.g. Support assistant" required></div><div><label>Model <span class="optional">gateway ID</span></label><input name="model" value="qwen-2-5-0-5b-vllm" required></div></div><label>Description <span class="optional">used for delegation</span></label><input name="description" maxlength="500" placeholder="What can this agent help with?"><label>Instructions</label><textarea name="instructions" rows="5" required>Help the user. Use the available tools when appropriate.</textarea><div class="section-label" style="margin-top:22px">AVAILABLE TOOLS</div><div id="tool-list" class="muted">Loading tools…</div><div id="tool-warnings" class="field-help" role="status"></div><div class="section-label" style="margin-top:22px">ALLOWED DELEGATES</div><div id="delegate-list" class="muted"></div><div class="field-help">Child agents use their own tools. Nested delegation is disabled.</div><details><summary>Execution limits</summary><div class="fields-two limits"><div><label>Context window · estimated tokens</label><input name="context_window" type="number" min="128" max="1000000" value="4096" required><small class="field-help">Manually configured; verify against your deployment. The byte estimate is not exact tokenization.</small></div><div><label>Output token limit</label><input name="max_output" type="number" min="1" max="1024" value="256" required><small class="field-help">Reserved from context and sent to the gateway.</small></div><div><label>Context compaction</label><select name="context_compaction"><option value="off">Off</option><option value="tool_results">Shorten tool results</option><option value="task_summary">Task-aware summary</option></select><small class="field-help">Shortens completed tool results in the model context. Original traces remain unchanged.</small></div><div><label>Compaction threshold · fraction of input budget</label><input name="compaction_threshold" type="number" min="0.25" max="1" step="0.05" value="0.8" required></div><div><label>Tool result preview · characters</label><input name="compaction_preview_chars" type="number" min="0" max="10000" value="256" required></div><div><label>Summary model context window</label><input name="summary_context_window_tokens" type="number" min="128" max="1000000" value="8192" required><small class="field-help">Configured limit for the same model; verify against your deployment.</small></div><div><label>Summary output token limit</label><input name="summary_max_output_tokens" type="number" min="1" max="1024" value="256" required></div><div><label>Maximum summary calls per run</label><input name="max_summary_calls" type="number" min="1" max="100" value="8" required></div><div><label>Model tool support</label><select name="tool_support"><option value="unknown">Unknown / unverified</option><option value="supported">Supported (configured)</option><option value="unsupported">Unsupported (configured)</option></select></div><div><label>Maximum delegations</label><input name="max_delegations" type="number" min="1" max="10" value="2" required></div><div><label>Maximum model calls</label><input name="max_calls" type="number" min="1" max="100" value="8" required></div><div><label>Run timeout · seconds</label><input name="run_timeout" type="number" min="0.1" max="3600" step="0.1" value="60" required></div><div><label>Model timeout · seconds</label><input name="model_timeout" type="number" min="0.1" max="3600" step="0.1" value="30" required></div><div><label>Tool timeout · seconds</label><input name="tool_timeout" type="number" min="0.1" max="3600" step="0.1" value="5" required></div></div></details><div class="save-footer"><span id="agent-form-message" class="muted"></span><button type="submit" class="primary" id="save-agent">Save agent ↗</button></div></form></div></div></section>
+<section id="view-evaluations" class="view" hidden><div class="page-heading"><div><button type="button" class="text-btn section-back" id="evaluation-back">← Workbench</button><h1 tabindex="-1">Evaluations</h1><p>Run repeatable scenarios and compare agent behavior. Side-effecting calls are automatically rejected.</p></div><button class="outline" id="eval-refresh">↻ &nbsp; Refresh</button></div><div class="agent-layout"><div class="left-column"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">RUN A DATASET</div><h2>New evaluation</h2></div></div><label for="eval-agent">Agent</label><select id="eval-agent"></select><label for="eval-dataset">Dataset</label><select id="eval-dataset"></select><div class="field-help">Every scenario starts a separate run. Ticket actions are rejected automatically.</div><button class="primary eval-button" id="eval-start">Run evaluation ↗</button><div id="eval-error" class="field-help" role="status"></div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">SCENARIOS</div><h2>Dataset editor</h2></div><button class="text-btn" id="eval-new-dataset">＋ New</button></div><label for="dataset-json">Dataset definition · JSON</label><textarea id="dataset-json" class="dataset-json" rows="14" spellcheck="false"></textarea><div class="save-footer"><span id="dataset-message" class="muted"></span><button class="outline" id="dataset-save">Save dataset</button></div></div></div><div class="right-column"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">RESULTS</div><h2>Evaluation reports</h2><p>Select a report to inspect scenario assertions and runs.</p></div></div><div id="eval-reports" class="muted">No evaluations yet.</div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">COMPARE</div><h2>Compare reports</h2><p>Reports use saved agent and dataset snapshots.</p></div></div><div class="fields-two"><div><label for="compare-a">Baseline</label><select id="compare-a"></select></div><div><label for="compare-b">Candidate</label><select id="compare-b"></select></div></div><div id="comparison" class="muted compare-box">Select two reports to compare.</div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">SCENARIO DETAILS</div><h2 id="eval-detail-title">Select a report</h2></div><span id="eval-detail-status" class="pill">—</span></div><div id="eval-detail" class="muted">Results and assertion failures will appear here.</div></div></div></div></section>
+<section id="view-companies" class="view">
+  <p id="company-message" role="status" hidden></p>
+  <div id="company-directory">
+    <div class="page-heading">
+      <div><h1 tabindex="-1">Companies</h1><p>Manage departments, agents, and missions by company.</p></div>
+      <button class="primary" type="button" data-open-company-dialog="company-create-dialog">New company</button>
+    </div>
+    <div class="panel directory-panel">
+      <div id="company-list" class="muted" aria-busy="true">Loading companies…</div>
+    </div>
+  </div>
+  <div id="company-workspace" hidden>
+    <div class="page-heading company-heading">
+      <div>
+        <a class="text-btn section-back" href="#/companies">← All companies</a>
+        <h1 id="company-name" tabindex="-1"></h1>
+      </div>
+    </div>
+    <details class="panel company-charter">
+      <summary>Company charter</summary>
+      <div id="company-charter" class="muted rich-content"></div>
+    </details>
+    <nav class="company-navigation" aria-label="Company pages">
+      <button type="button" data-company-page="missions" aria-current="page">Missions</button>
+      <button type="button" data-company-page="templates">Templates</button>
+      <button type="button" data-company-page="briefs">Published briefs</button>
+      <button type="button" data-company-page="agents">Agents</button>
+      <button type="button" data-company-page="departments">Departments</button>
+    </nav>
+    <section class="panel" id="company-page-missions">
+      <div id="company-mission-history">
+        <div class="company-section-header">
+          <h2>Mission history</h2>
+          <button id="company-new-mission" class="primary" type="button">New mission</button>
+        </div>
+        <div class="mission-filters">
+          <label>Search missions<input id="company-mission-search" type="search" placeholder="Search objectives"></label>
+          <label>Status<select id="company-mission-status">
+            <option value="">All statuses</option>
+            <option value="queued">Queued</option>
+            <option value="running">Running</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
+          </select></label>
+        </div>
+        <label class="review-filter"><input type="checkbox" id="company-mission-needs-review"> Needs review</label>
+        <div id="company-mission-list"></div>
+      </div>
+      <div id="company-mission-view" hidden>
+        <a id="company-mission-history-back" class="outline">← Mission history</a>
+        <div id="company-mission-detail"></div>
+      </div>
+    </section>
+    <section class="panel" id="company-page-compose" hidden>
+      <div class="company-section-header">
+        <h2>New mission</h2>
+        <button id="company-missions-back" class="outline" type="button">Back to missions</button>
+      </div>
+      <div id="company-revision" class="company-brief" hidden></div>
+      <p id="company-mission-empty" class="muted" hidden>Add an agent before launching a mission.</p>
+      <form id="company-mission">
+        <fieldset id="company-mission-fields">
+          <label>Objective<textarea name="objective" required maxlength="2000" rows="3"></textarea></label>
+          <details class="company-brief">
+            <summary>CSV export brief validation</summary>
+            <label>Reference ledger JSON <span class="optional">optional</span>
+              <textarea name="validation_reference" rows="3" placeholder='{"CSV export":["F01"],"Billing invoices":["F02"]}'></textarea>
+            </label>
+            <p class="muted">Use task keys classify, prioritize, and review. Prioritize depends on classify. Review depends on both.</p>
+          </details>
+          <div id="company-tasks"></div>
+          <div class="company-actions">
+            <button class="outline" id="company-add-task" type="button">Add task</button>
+            <button class="primary">Launch mission</button>
+          </div>
+        </fieldset>
+      </form>
+    </section>
+    <section class="panel" id="company-page-templates" hidden>
+      <h2>Mission templates</h2>
+      <div id="company-templates"></div>
+    </section>
+    <section class="panel" id="company-page-briefs" hidden>
+      <h2>Published briefs</h2>
+      <div id="company-briefs"></div>
+    </section>
+    <section class="panel" id="company-page-agents" hidden>
+      <div class="company-section-header">
+        <h2>Agents <span class="company-count" id="company-agent-count"></span></h2>
+        <button class="primary" id="company-add-agent" type="button" data-open-company-dialog="company-agent-dialog">Add agent</button>
+      </div>
+      <p id="company-agent-empty" class="muted" hidden>Add a department before creating an agent.</p>
+      <div id="company-agents"></div>
+    </section>
+    <section class="panel" id="company-page-departments" hidden>
+      <div class="company-section-header">
+        <h2>Departments <span class="company-count" id="company-department-count"></span></h2>
+        <button class="primary" type="button" data-open-company-dialog="company-department-dialog">Add department</button>
+      </div>
+      <div id="company-departments"></div>
+    </section>
+  </div>
+  <dialog class="panel company-dialog" id="company-signoff-dialog" aria-labelledby="company-signoff-title">
+    <form id="company-signoff">
+      <h2 id="company-signoff-title">Mission sign-off</h2>
+      <label>Your name<input name="reviewer" required maxlength="120" autocomplete="name" autofocus></label>
+      <label>Notes<textarea name="notes" maxlength="2000" rows="4"></textarea></label>
+      <p class="eval-error" role="alert" hidden></p>
+      <div class="company-actions"><button type="button" class="outline" data-close-company-dialog>Cancel</button>
+        <button type="submit" class="primary">Record decision</button></div>
+    </form>
+  </dialog>
+  <dialog class="panel company-dialog" id="company-template-save-dialog" aria-labelledby="company-template-save-title">
+    <form id="company-template-save">
+      <h2 id="company-template-save-title">Save mission template</h2>
+      <label>Template name<input name="name" required maxlength="120" autofocus></label>
+      <p class="muted">Saving under the same name creates a new version.</p>
+      <label>Source report block<textarea name="source_reports" maxlength="2000" rows="5"></textarea></label>
+      <p class="muted">Paste the exact report text from the task briefs to replace it with fresh reports at launch.</p>
+      <p class="eval-error" role="alert" hidden></p>
+      <div class="company-actions"><button type="button" class="outline" data-close-company-dialog>Cancel</button>
+        <button type="submit" class="primary">Save version</button></div>
+    </form>
+  </dialog>
+  <dialog class="panel company-dialog" id="company-template-launch-dialog" aria-labelledby="company-template-launch-title">
+    <form id="company-template-launch">
+      <h2 id="company-template-launch-title">Launch mission template</h2>
+      <p id="company-template-launch-name" class="muted"></p>
+      <div id="company-feedback-upload" hidden>
+        <label>Feedback CSV<input type="file" name="feedback_csv" accept=".csv,text/csv"></label>
+        <p class="muted">Use report_id and feedback columns. Preview the records before launch.</p>
+        <div id="company-feedback-preview" aria-live="polite"></div>
+      </div>
+      <label>Pasted reports<textarea name="reports" maxlength="2000" rows="5"></textarea></label>
+      <label>Verified reference ledger JSON <span id="company-reference-optional" class="optional" hidden>optional with CSV</span><textarea name="reference" rows="3" placeholder='{"CSV export":["F01"]}'></textarea></label>
+      <p class="eval-error" role="alert" hidden></p>
+      <div class="company-actions"><button type="button" class="outline" data-close-company-dialog>Cancel</button>
+        <button type="submit" class="primary">Launch mission</button></div>
+    </form>
+  </dialog>
+  <dialog class="panel company-dialog" id="company-create-dialog" aria-labelledby="company-create-title">
+    <form id="company-create">
+      <h2 id="company-create-title">New company</h2>
+      <label>Name<input name="name" required maxlength="120" autofocus></label>
+      <label>Charter<textarea name="charter" required maxlength="2000" rows="3"></textarea></label>
+      <p class="eval-error" role="alert" hidden></p>
+      <div class="company-actions"><button type="button" class="outline" data-close-company-dialog>Cancel</button><button class="primary">Create company</button></div>
+    </form>
+  </dialog>
+  <dialog class="panel company-dialog" id="company-agent-dialog" aria-labelledby="company-agent-title">
+    <form id="company-agent">
+      <h2 id="company-agent-title">Add agent</h2>
+      <label>Name<input name="name" required maxlength="120" autofocus></label>
+      <label>Department<select name="department_id" required></select></label>
+      <label>Model ID<input name="model" required maxlength="120" placeholder="qwen-auto"></label>
+      <label>Instructions<textarea name="instructions" required maxlength="2000" rows="4"></textarea></label>
+      <p class="eval-error" role="alert" hidden></p>
+      <div class="company-actions"><button type="button" class="outline" data-close-company-dialog>Cancel</button><button class="primary">Add agent</button></div>
+    </form>
+  </dialog>
+  <dialog class="panel company-dialog" id="company-department-dialog" aria-labelledby="company-department-title">
+    <form id="company-department">
+      <h2 id="company-department-title">Add department</h2>
+      <label>Department name<input name="name" required maxlength="120" autofocus></label>
+      <p class="eval-error" role="alert" hidden></p>
+      <div class="company-actions"><button type="button" class="outline" data-close-company-dialog>Cancel</button><button class="primary">Add department</button></div>
+    </form>
+  </dialog>
+  <dialog class="panel company-dialog" id="company-agent-edit-dialog" aria-labelledby="company-agent-edit-title">
+    <form id="company-agent-edit">
+      <h2 id="company-agent-edit-title">Edit agent</h2>
+      <p id="company-agent-edit-name" class="muted"></p>
+      <label>Department<select name="department_id" required autofocus></select></label>
+      <label>Model ID<input name="model" required maxlength="120" placeholder="qwen-auto"></label>
+      <label>Agent instructions<textarea name="instructions" required maxlength="2000" rows="6"></textarea></label>
+      <p class="eval-error" role="alert" hidden></p>
+      <div class="company-actions"><button type="button" class="outline" data-close-company-dialog>Cancel</button><button class="primary">Save changes</button></div>
+    </form>
+  </dialog>
+</section>
+<section id="view-runs" class="view" hidden><div class="page-heading"><div><button type="button" class="text-btn section-back" data-back-to="playground">← Workbench</button><h1 tabindex="-1">Run history</h1><p>Review previous executions and inspect their traces.</p></div></div><div class="panel"><div class="company-section-header"><h2>Runs</h2><div class="section-actions"><button type="button" class="outline" id="history-evaluations">Evaluations</button><button type="button" class="outline" id="refresh-runs">Refresh</button></div></div><div id="run-list" class="muted">No runs yet.</div></div></section></div></main></div><div id="toast" role="status" hidden></div><script src="/static/rich-text.js?v=display"></script><script src="/static/app.js?v=trace-inspector"></script><script src="/static/companies.js?v=task-inspector"></script></body></html>

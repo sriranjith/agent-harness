@@ -33,6 +33,14 @@ uv run python -m agent_harness.storage.backup /secure/backups/harness.db
 
 The command reads `HARNESS_DATABASE_URL`. Protect backup files as sensitive data and test restoring them. A container definition is provided in `Dockerfile`; mount persistent storage at `/data`, provide the required environment variables as secrets, and use a trusted TLS proxy for non-local access.
 
+## Companies and missions
+
+Open **Companies** to create a workspace and enter its charter. Add departments and agents with an Inference Lab model ID, then launch a mission with up to 12 tasks. Assign each task to a company agent, enter acceptance criteria, and list any prerequisite task keys. The mission board shows task status, work products, and run traces.
+
+Missions execute one task at a time per company mission. The scheduler passes prerequisite work products to each task and stops the mission if a task fails or is interrupted. Completed work products are available for review against the supplied criteria. Company missions generate internal work products without tools. This local interface has no tenancy authorization for shared deployments.
+
+Schema version 1 databases upgrade in place when the server restarts.
+
 ## What you can explore
 
 - Reusable agents, conversations, streaming responses, and persisted run traces.

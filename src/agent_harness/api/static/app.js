@@ -38,10 +38,41 @@ async function watchRun(id) {
 async function decideApproval(decision) { if (!activeApproval) return; const approval = activeApproval; $('approve-approval').disabled = $('reject-approval').disabled = true; try { await api(`/runs/${encodeURIComponent(approval.run)}/approvals/${encodeURIComponent(approval.id)}`, json({decision})); $('approval-message').textContent = `Action ${decision === 'approve' ? 'approved' : 'rejected'}.`; if (viewedRun === approval.viewer) await showRun(approval.viewer); } catch (err) { $('approval-message').textContent = err.message; } finally { $('approve-approval').disabled = $('reject-approval').disabled = false; } }
 $('approve-approval').onclick = () => decideApproval('approve'); $('reject-approval').onclick = () => decideApproval('reject');
 function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3500); }
-function view(name) { document.querySelectorAll('.view').forEach(el => el.hidden = el.id !== `view-${name}`); document.querySelectorAll('.nav').forEach(el => el.classList.toggle('active', el.dataset.view === name)); $('breadcrumb').textContent = ({playground:'PLAYGROUND',agents:'AGENTS',runs:'RUN HISTORY',evaluations:'EVALUATIONS'})[name]; }
-document.querySelectorAll('.nav').forEach(el => el.addEventListener('click', () => { view(el.dataset.view); if(el.dataset.view==='evaluations') refreshEvaluations().catch(err=>toast(err.message)); }));
-$('go-agents').onclick = () => { resetEditor(); view('agents'); };
-$('all-runs').onclick = () => { refreshRuns(); view('runs'); };
+const workbenchPaths = {playground: '/workbench', agents: '/workbench/agents',
+  runs: '/workbench/runs', evaluations: '/workbench/evaluations'};
+
+function showView(name) {
+  const next = $('view-' + name);
+  if (!next.hidden) return;
+  for (const section of document.querySelectorAll('.view')) section.hidden = section !== next;
+  const primary = name === 'companies' ? 'companies' : 'playground';
+  for (const button of document.querySelectorAll('.primary-nav [data-view]')) {
+    if (button.dataset.view === primary) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  next.querySelector('h1:not([hidden] h1)')?.focus();
+}
+function view(name) {
+  showView(name);
+  const hash = '#' + workbenchPaths[name];
+  if (location.hash !== hash) window.history.pushState(null, '', hash);
+}
+
+for (const button of document.querySelectorAll('[data-back-to]')) {
+  button.addEventListener('click', () => view(button.dataset.backTo));
+}
+$('evaluation-back').onclick = () => view('playground');
+$('go-agents').onclick = () => view('agents');
+$('all-runs').onclick = () => { view('runs'); refreshRuns(); };
+for (const [buttonId, parent] of [['open-evaluations', 'playground'], ['history-evaluations', 'runs']]) {
+  $(buttonId).onclick = () => {
+    const back = $('evaluation-back');
+    back.textContent = parent === 'runs' ? '← Run history' : '← Workbench';
+    back.onclick = () => view(parent);
+    view('evaluations');
+    refreshEvaluations().catch(err => toast(err.message));
+  };
+}
 $('refresh-runs').onclick = refreshRuns;
 function agentBody() { const f = new FormData($('agent-form')); return {name:String(f.get('name')).trim(),description:String(f.get('description')).trim(),model:String(f.get('model')).trim(),instructions:String(f.get('instructions')).trim(),tools:f.getAll('tools'),delegate_agent_ids:f.getAll('delegates'),max_delegations:Number(f.get('max_delegations')),context_window_tokens:Number(f.get('context_window')),max_output_tokens:Number(f.get('max_output')),context_compaction:String(f.get('context_compaction')),compaction_threshold:Number(f.get('compaction_threshold')),compaction_preview_chars:Number(f.get('compaction_preview_chars')),summary_context_window_tokens:Number(f.get('summary_context_window_tokens')),summary_max_output_tokens:Number(f.get('summary_max_output_tokens')),max_summary_calls:Number(f.get('max_summary_calls')),tool_support:String(f.get('tool_support')),max_model_calls:Number(f.get('max_calls')),run_timeout_seconds:Number(f.get('run_timeout')),model_timeout_seconds:Number(f.get('model_timeout')),tool_timeout_seconds:Number(f.get('tool_timeout'))}; }
 function resetEditor() { editingAgent=''; $('agent-form').reset(); renderTools(); renderDelegates(); $('editor-caption').textContent='NEW RESOURCE'; $('editor-title').textContent='Create an agent'; $('save-agent').textContent='Save agent ↗'; $('agent-form-message').textContent=''; renderAgents(); }
@@ -56,13 +87,92 @@ $('agent-select').onchange=e=>{selectedAgent=e.target.value;selectedConversation
 async function loadConversations() { conversations=await api('/conversations'); $('conversation-select').innerHTML='<option value="">New conversation</option>'+conversations.map(c=>`<option value="${esc(c.id)}">${esc(c.agent.name)} · ${esc(c.id.slice(0,8))}</option>`).join(''); $('conversation-select').value=selectedConversation; }
 $('conversation-select').onchange=e=>{ selectedConversation=e.target.value; const c=conversations.find(x=>x.id===selectedConversation); if(c) $('agent-summary').innerHTML=`<strong>Continuing ${esc(c.agent.name)}</strong>Uses the agent configuration saved when this conversation started (${esc(c.agent.model)}).`; else showAgentSummary(); };
 function status(value) { $('run-status').textContent=value.toUpperCase(); $('run-status').className='status '+value; }
-async function showRun(id) { const render=++renderGeneration; const run=await api('/runs/'+encodeURIComponent(id)); if(render!==renderGeneration || (viewedRun && viewedRun!==id)) return run; viewedRun=id; liveRun=run; $('cancel-run').hidden=!run.cancellable; updateLiveStep(); status(run.status); const pending=(run.approvals||[]).find(a=>a.status==='pending'); activeApproval=pending?{id:pending.id,run:pending.run_id || id,viewer:id}:null; $('approval-panel').hidden=!pending; if(pending){$('approval-detail').textContent=JSON.stringify({run_id:pending.run_id || id, tool:pending.tool, arguments:pending.arguments, idempotency_key:pending.idempotency_key},null,2); $('approval-message').textContent='';} $('empty-output').hidden=true; $('output').hidden=false; renderDelegationLinks(run); expandable($('run-prompt'), run.prompt, 300); const modelStarts=(run.events||[]).filter(e=>e.kind==='model.started'); const step=modelStarts.at(-1)?.detail.step; const partial=(run.events||[]).filter(e=>e.kind==='model.delta' && e.detail.step===step).map(e=>e.detail.text).join(''); const failure=run.failure?.code?`${run.failure.code}${run.failure.step?` · step ${run.failure.step}`:''}${run.failure.tool?` · ${run.failure.tool}`:''}\n${run.failure.message}${run.failure.phase ? `\nLast checkpoint: ${run.failure.phase}` : ''}${run.failure.outcome_unknown ? '\nA tool outcome may be unknown. Check side effects before retrying.' : ''}`:run.error; $('answer-label').textContent=run.status==='completed'?'FINAL RESPONSE':partial && activeStatus(run.status)?'MODEL OUTPUT · PROVISIONAL':'RUN RESULT'; const answer=run.answer || (failure ? failure + (partial ? `\n\nPartial model output (not final):\n${partial}` : '') : partial || 'Run in progress'); expandable($('answer'), answer, 1400); $('run-id').textContent='RUN ID  '+run.id + (run.checkpoint ? `  ·  LAST CHECKPOINT  ${run.checkpoint.phase} / step ${run.checkpoint.step}` : ''); const events=run.events||[]; const context=[...events].reverse().find(e=>e.kind==='context.built'||e.kind==='context.failed'); const measured=[...events].reverse().find(e=>e.kind==='model.completed' && e.detail.usage); $('budget-summary').hidden=!context; if(context){ const d=context.detail; $('budget-summary').textContent=`Context window: ${d.context_window ?? (d.input_budget + d.output_reserve)} tokens (agent configuration, unverified) · input estimate: ${d.estimated_input} / ${d.input_budget} · output reserve: ${d.output_reserve} · turns omitted: ${d.omitted_turns ?? '—'}${measured ? ` · server prompt tokens: ${measured.detail.usage.prompt_tokens} (may be from an earlier model call)` : ''}. Byte estimate is not exact tokenization.`; } $('event-count').textContent=`${events.length} EVENTS`; $('events').className=events.length?'':'empty-trace'; $('events').replaceChildren(); if (!events.length) $('events').textContent='No events recorded for this run.'; for (const event of events) { const row=document.createElement('div'); row.className='event'; const dot=document.createElement('div'); dot.className='dot'; dot.textContent=event.kind.includes('failed')?'!':'↗'; const body=document.createElement('div'); body.className='event-body'; const title=document.createElement('strong'); title.textContent=event.kind.replace('.', ' / '); const detail=document.createElement('div'); detail.className='event-detail'; expandable(detail, Object.keys(event.detail).length ? JSON.stringify(event.detail,null,2) : '', 1000); body.append(title,detail); const time=document.createElement('time'); time.textContent=new Date(event.timestamp).toLocaleTimeString(); row.append(dot,body,time); $('events').append(row); } return run; }
+async function showRun(id) { const render=++renderGeneration; const run=await api('/runs/'+encodeURIComponent(id)); if(render!==renderGeneration || (viewedRun && viewedRun!==id)) return run; viewedRun=id; liveRun=run; $('cancel-run').hidden=!run.cancellable; updateLiveStep(); status(run.status); const pending=(run.approvals||[]).find(a=>a.status==='pending'); activeApproval=pending?{id:pending.id,run:pending.run_id || id,viewer:id}:null; $('approval-panel').hidden=!pending; if(pending){$('approval-detail').textContent=JSON.stringify({run_id:pending.run_id || id, tool:pending.tool, arguments:pending.arguments, idempotency_key:pending.idempotency_key},null,2); $('approval-message').textContent='';} $('empty-output').hidden=true; $('output').hidden=false; renderDelegationLinks(run); expandable($('run-prompt'), run.prompt, 300); const modelStarts=(run.events||[]).filter(e=>e.kind==='model.started'); const step=modelStarts.at(-1)?.detail.step; const partial=(run.events||[]).filter(e=>e.kind==='model.delta' && e.detail.step===step).map(e=>e.detail.text).join(''); const failure=run.failure?.code?`${run.failure.code}${run.failure.step?` · step ${run.failure.step}`:''}${run.failure.tool?` · ${run.failure.tool}`:''}\n${run.failure.message}${run.failure.phase ? `\nLast checkpoint: ${run.failure.phase}` : ''}${run.failure.outcome_unknown ? '\nA tool outcome may be unknown. Check side effects before retrying.' : ''}`:run.error; $('answer-label').textContent=run.status==='completed'?'FINAL RESPONSE':partial && activeStatus(run.status)?'MODEL OUTPUT · PROVISIONAL':'RUN RESULT'; const answer=run.answer || (failure ? failure + (partial ? `\n\nPartial model output (not final):\n${partial}` : '') : partial || 'Run in progress'); const output=$('answer'); output.classList.toggle('rich-content', run.status==='completed'); if(run.status==='completed') output.innerHTML=richText.render(answer); else expandable(output, answer, 1400); $('run-id').textContent='RUN ID  '+run.id + (run.checkpoint ? `  ·  LAST CHECKPOINT  ${run.checkpoint.phase} / step ${run.checkpoint.step}` : ''); const events=run.events||[]; const context=[...events].reverse().find(e=>e.kind==='context.built'||e.kind==='context.failed'); const measured=[...events].reverse().find(e=>e.kind==='model.completed' && e.detail.usage); $('budget-summary').hidden=!context; if(context){ const d=context.detail; $('budget-summary').textContent=`Context window: ${d.context_window ?? (d.input_budget + d.output_reserve)} tokens (agent configuration, unverified) · input estimate: ${d.estimated_input} / ${d.input_budget} · output reserve: ${d.output_reserve} · turns omitted: ${d.omitted_turns ?? '—'}${measured ? ` · server prompt tokens: ${measured.detail.usage.prompt_tokens} (may be from an earlier model call)` : ''}. Byte estimate is not exact tokenization.`; } renderTrace(run.id, events); return run; }
+
+let traceRunId;
+let traceEvents = [];
+let traceSelection;
+const traceFilter = $('trace-filter');
+const traceList = $('events');
+const eventLabel = kind => kind.replaceAll('.', ' / ').replaceAll('_', ' ');
+
+function inspectEvent(event) {
+  traceSelection = event?.id;
+  $('trace-event-detail').hidden = !event;
+  for (const button of traceList.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.eventId === String(traceSelection)));
+  }
+  if (!event) return;
+  $('trace-event-heading').textContent = eventLabel(event.kind);
+  $('trace-event-time').textContent = new Date(event.timestamp).toLocaleString();
+  $('trace-event-payload').textContent = Object.keys(event.detail).length
+    ? JSON.stringify(event.detail, null, 2) : 'No payload recorded.';
+}
+
+function renderTrace(id, events, emptyMessage = 'No events recorded for this run.') {
+  if (traceRunId !== id) {
+    traceRunId = id;
+    traceSelection = undefined;
+    traceFilter.value = 'steps';
+    traceList.replaceChildren();
+  }
+  traceEvents = events;
+  $('event-count').textContent = events.length ? `${events.length} ${events.length === 1 ? 'event' : 'events'}` : '';
+  $('trace-empty').textContent = emptyMessage;
+  $('trace-empty').hidden = events.length > 0;
+  $('trace-inspector').hidden = !events.length;
+  if (!events.length) return;
+  const visible = traceFilter.value === 'all' ? events : events.filter(event => event.kind !== 'model.delta');
+  const visibleIds = new Set(visible.map(event => String(event.id)));
+  const rows = new Map([...traceList.querySelectorAll('button')].map(button => [button.dataset.eventId, button]));
+  for (const [id, button] of rows) {
+    if (!visibleIds.has(id)) button.remove();
+  }
+  for (const event of visible) {
+    const id = String(event.id);
+    if (rows.has(id)) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.eventId = id;
+    button.setAttribute('aria-controls', 'trace-event-detail');
+    const title = document.createElement('strong');
+    title.textContent = eventLabel(event.kind);
+    const time = document.createElement('small');
+    time.textContent = new Date(event.timestamp).toLocaleTimeString();
+    button.append(title, time);
+    traceList.append(button);
+  }
+  $('trace-empty').hidden = visible.length > 0;
+  if (!visible.length) $('trace-empty').textContent = 'No execution steps to show. Select All events to view streaming updates.';
+  inspectEvent(visible.find(event => event.id === traceSelection) ??
+    visible.findLast(event => event.kind.endsWith('.failed')) ?? visible[0]);
+}
+
+traceFilter.onchange = () => {
+  traceList.replaceChildren();
+  renderTrace(traceRunId, traceEvents);
+};
+traceList.onclick = event => {
+  const button = event.target.closest('[data-event-id]');
+  if (button) inspectEvent(traceEvents.find(item => String(item.id) === button.dataset.eventId));
+};
+
 function renderDelegationLinks(run) { const box=$('delegation-links');box.replaceChildren();const children=run.children||[];if(!run.parent_run_id && !children.length){box.hidden=true;return;}box.hidden=false;const title=document.createElement('strong');title.textContent='Delegated runs';box.append(title);const links=[];if(run.parent_run_id)links.push({run_id:run.parent_run_id,agent:'Parent run',status:''});for(const child of children)links.push(child);for(const link of links){const button=document.createElement('button');button.type='button';button.className='text-btn';button.style.display='block';button.textContent=`${link.agent} · ${link.status || 'open'} · ${link.run_id.slice(0,8)} →`;button.onclick=()=>watchRun(link.run_id).catch(err=>toast(err.message));box.append(button);}}
-function renderRuns(runs) { return runs.length?runs.map(r=>`<div class="run-row" data-run="${esc(r.id)}"><div class="row-main"><strong>${esc(preview(r.prompt.replace(/\s+/g, ' ').trim(), 140))}</strong><small>${esc(r.agent.name)} · ${esc(r.agent.model)} · ${esc(r.id.slice(0,8))}</small></div><span class="status ${esc(r.status)}">${esc(r.status.toUpperCase())}</span></div>`).join(''):'<div class="muted">No runs yet.</div>'; }
+function renderRuns(runs) {
+  if (!runs.length) return '<p class="muted">No runs yet.</p>';
+  const rows = runs.map(run => `<tr>
+    <th scope="row"><button type="button" class="table-link" data-run="${esc(run.id)}">${esc(preview(run.prompt.replace(/\s+/g, ' ').trim(), 140)) || 'Open run'}</button></th>
+    <td>${esc(run.agent.name)} <small>${esc(run.agent.model)}</small></td>
+    <td><span class="status ${esc(run.status)}">${esc(run.status.toUpperCase())}</span></td>
+  </tr>`).join('');
+  return `<div class="company-table run-table"><table><thead><tr>
+    <th scope="col">Task</th><th scope="col">Agent</th><th scope="col">Status</th>
+  </tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 async function refreshRuns(){ try { const runs=await api('/runs'); $('recent-runs').innerHTML=renderRuns(runs.slice(0,4)); $('run-list').innerHTML=renderRuns(runs); } catch(err){toast(err.message);} }
 for(const id of ['recent-runs','run-list']) $(id).onclick=e=>{const row=e.target.closest('[data-run]'); if(row) { view('playground'); watchRun(row.dataset.run).then(refreshRuns).catch(err=>toast(err.message)); }};
 $('cancel-run').onclick=async()=>{const button=$('cancel-run');button.disabled=true;try{await api(`/runs/${encodeURIComponent(viewedRun)}/cancel`,{method:'POST'});button.hidden=true;toast('Cancellation requested');}catch(err){toast(err.message);}finally{button.disabled=false;}};
-$('run-form').onsubmit=async e=>{e.preventDefault();const button=$('submit-run');button.disabled=true;button.textContent='Running…';status('running');$('approval-panel').hidden=true;$('delegation-links').hidden=true;activeApproval=null;$('empty-output').hidden=true;$('output').hidden=false;$('answer-label').textContent='RUN RESULT';$('answer').textContent='Waiting for the model…';$('run-prompt').replaceChildren();$('run-id').textContent='';$('event-count').textContent='—';$('events').className='empty-trace';$('events').textContent='Waiting for execution events…';try{if(!selectedConversation){if(!selectedAgent)throw new Error('Create and select an agent first.');const c=await api(`/agents/${encodeURIComponent(selectedAgent)}/conversations`,{method:'POST'});selectedConversation=c.id;await loadConversations();$('conversation-select').dispatchEvent(new Event('change'));}const result=await api(`/conversations/${encodeURIComponent(selectedConversation)}/runs?background=true`,json({prompt:$('prompt').value})); await watchRun(result.id); await refreshRuns();}catch(err){status('failed');$('answer').textContent=err.message;}finally{button.disabled=false;button.innerHTML='Run agent <span>↗</span>';}};
+$('run-form').onsubmit=async e=>{e.preventDefault();const button=$('submit-run');button.disabled=true;button.textContent='Running…';status('running');$('approval-panel').hidden=true;$('delegation-links').hidden=true;activeApproval=null;$('empty-output').hidden=true;$('output').hidden=false;$('answer-label').textContent='RUN RESULT';$('answer').classList.remove('rich-content'); $('answer').textContent='Waiting for the model…';$('run-prompt').replaceChildren();$('run-id').textContent='';$('budget-summary').hidden=true;renderTrace('', [], 'Waiting for execution events…');try{if(!selectedConversation){if(!selectedAgent)throw new Error('Create and select an agent first.');const c=await api(`/agents/${encodeURIComponent(selectedAgent)}/conversations`,{method:'POST'});selectedConversation=c.id;await loadConversations();$('conversation-select').dispatchEvent(new Event('change'));}const result=await api(`/conversations/${encodeURIComponent(selectedConversation)}/runs?background=true`,json({prompt:$('prompt').value})); await watchRun(result.id); await refreshRuns();}catch(err){status('failed');$('answer').textContent=err.message;}finally{button.disabled=false;button.innerHTML='Run agent <span>↗</span>';}};
 Promise.all([loadAgents(),loadConversations(),loadTools(),refreshRuns()]).catch(err=>toast(err.message));
 
 let evalDatasets = [], evalReports = [], editorDatasetId = '';
